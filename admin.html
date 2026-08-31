@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- The 1030 mark, from source/favicon.ai. SVG first for anything that takes
+     it, .ico as the floor — and /favicon.ico is also what a browser asks for
+     unprompted, so it stays at the root under that name. -->
+<link rel="icon" href="/favicon.ico?v=2" sizes="32x32">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#000000">
+<title>Projects — TenThirty™ admin</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--black:#000;--panel:#0c0c0c;--white:#fff;--accent:#d0df83;
+  --line:rgba(255,255,255,.14);--dim:rgba(255,255,255,.5);--warn:#ff8a7a;}
+*,*::before,*::after{box-sizing:border-box;}
+body{margin:0;background:var(--black);color:var(--white);
+  font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;-webkit-font-smoothing:antialiased;}
+a{color:var(--accent);}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:16px 22px;background:rgba(0,0,0,.94);border-bottom:1px solid var(--line);backdrop-filter:blur(8px);}
+h1{margin:0 auto 0 0;font-size:14px;letter-spacing:.16em;text-transform:uppercase;font-weight:400;}
+button{font:inherit;padding:9px 15px;border:1px solid var(--line);background:none;color:var(--white);cursor:pointer;}
+button:hover:not([disabled]){border-color:var(--accent);color:var(--accent);}
+button.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700;}
+button.primary:hover:not([disabled]){filter:brightness(1.09);color:#000;}
+button.ghost{border:0;color:var(--dim);padding:5px 7px;}
+button.ghost:hover{color:var(--accent);}
+button[disabled]{opacity:.4;cursor:not-allowed;}
+.pill{font-size:12px;color:var(--dim);}
+.pill.ok{color:var(--accent);} .pill.err{color:var(--warn);}
+main{padding:22px;max-width:1080px;margin-inline:auto;}
+.banner{border:1px solid var(--warn);color:var(--warn);padding:14px 16px;margin-bottom:18px;font-size:13px;}
+.banner code{color:var(--white);}
+.hint{color:var(--dim);font-size:13px;margin:0 0 18px;}
+.hint b{color:var(--white);font-weight:400;}
+
+.card{border:1px solid var(--line);background:var(--panel);margin-bottom:14px;}
+.card__head{display:grid;grid-template-columns:1fr 1fr 110px auto;gap:10px;padding:14px;align-items:end;}
+.card__link{padding:0 14px 12px;}
+.card__case{padding:0 14px 14px;}
+textarea{width:100%;font:inherit;padding:9px 10px;background:#000;color:var(--white);
+  border:1px solid var(--line);resize:vertical;min-height:74px;line-height:1.5;}
+textarea:focus{outline:2px solid var(--accent);outline-offset:1px;}
+.count{float:right;font-size:10px;color:var(--dim);letter-spacing:.08em;}
+label{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:4px;}
+input,select{width:100%;font:inherit;padding:8px 10px;background:#000;color:var(--white);border:1px solid var(--line);}
+input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;}
+.tools{display:flex;gap:2px;align-items:center;}
+
+/* ── media strip ── */
+.media{border-top:1px solid var(--line);padding:12px 14px 14px;}
+.media__row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;}
+.slot{position:relative;width:104px;}
+.slot__box{width:104px;aspect-ratio:1;background:#000;border:1px solid var(--line);overflow:hidden;display:block;}
+.slot__box img,.slot__box video{width:100%;height:100%;object-fit:cover;display:block;}
+.slot__tag{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.75);font-size:9px;padding:2px 5px;letter-spacing:.08em;}
+.slot.cover .slot__box{border-color:var(--accent);}
+.slot.cover .slot__tag{background:var(--accent);color:#000;}
+.slot__acts{display:flex;justify-content:space-between;margin-top:3px;}
+.drop{width:104px;aspect-ratio:1;border:1px dashed var(--line);color:var(--dim);
+  display:grid;place-items:center;text-align:center;font-size:11px;cursor:pointer;padding:6px;background:none;}
+.drop:hover,.drop.over{border-color:var(--accent);color:var(--accent);}
+.bar{height:2px;background:var(--accent);width:0;transition:width .2s;margin-top:6px;}
+.empty{color:var(--dim);font-size:13px;padding:24px;text-align:center;border:1px dashed var(--line);}
+@media (max-width:760px){.card__head{grid-template-columns:1fr 1fr;}.tools{grid-column:1/-1;}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>TenThirty — Projects</h1>
+  <span class="pill" id="status">loading…</span>
+  <button id="add">+ Project</button>
+  <button id="save" class="primary">Save</button>
+  <a href="index.html" style="margin-left:6px">← site</a>
+</header>
+
+<main>
+  <div id="banner"></div>
+  <p class="hint">Newest first — the homepage shows the top two. Drop images or video straight onto a
+    project; the <b>first item is the cover</b>, the rest open in the gallery. Everything saves to
+    <b>content/projects.json</b> and files land in <b>assets/media/</b>.</p>
+  <div id="rows"></div>
+</main>
+
+<script>
+/* ────────────────────────────────────────────────────────────────
+   The backend is serve.py, running on the same origin. Saving is a
+   POST and an upload is a PUT of the raw file — no folder pickers,
+   no permissions, no browser-specific paths. If the API is not
+   there (the page was opened over file://, or through a plain
+   static server) the banner says so and Save is disabled rather
+   than silently doing nothing.
+   ──────────────────────────────────────────────────────────────── */
+
+var projects = [], apiOK = false, dirty = false;
+var $ = function (id) { return document.getElementById(id); };
+function say(msg, kind) { var s = $('status'); s.textContent = msg; s.className = 'pill ' + (kind || ''); }
+function slug(s) {
+  return (s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('p' + Date.now());
+}
+function isVideo(src) { return /\.(mp4|webm|mov|m4v)(\?|$)/i.test(src || ''); }
+function mark() { dirty = true; say('unsaved changes'); }
+
+/* ── the token ──────────────────────────────────────────────────────────
+   serve.py is bound to 127.0.0.1 and that is its whole security model, so
+   locally there is nothing to log into and ADMIN_TOKEN is not set. On Netlify
+   the same routes are on a public URL, so every writing one requires the token
+   from netlify/functions/api.mjs.
+
+   It lives in sessionStorage: gone when the tab closes, never in the URL, and
+   never written to disk. `api()` is the only thing that talks to the backend,
+   so there is one place it can be forgotten. */
+var TOKEN = sessionStorage.getItem('tt_admin_token') || '';
+
+function api(path, opts) {
+  opts = opts || {};
+  var h = {};
+  for (var k in (opts.headers || {})) h[k] = opts.headers[k];
+  if (TOKEN) h['X-Admin-Token'] = TOKEN;
+  opts.headers = h;
+  if (!('cache' in opts)) opts.cache = 'no-store';
+  return fetch(path, opts);
+}
+
+function askToken() {
+  var t = prompt('Admin token for this site\n\n' +
+                 '(the ADMIN_TOKEN you set in Netlify — leave blank to cancel)');
+  if (t === null) return false;
+  TOKEN = t.trim();
+  sessionStorage.setItem('tt_admin_token', TOKEN);
+  return true;
+}
+
+/* ── load ── */
+async function load() {
+  try {
+    /* the live copy first, the baked one if nothing has been saved there yet —
+       otherwise the editor would open on stale content and save over the top */
+    var res = await api('/api/projects');
+    if (!res.ok) res = await fetch('content/projects.json', { cache: 'no-store' });
+    var data = await res.json();
+    var list = Array.isArray(data) ? data : (data.projects || []);
+    projects = list.map(function (p) {
+      var media = Array.isArray(p.media) ? p.media.slice() : [];
+      if (!media.length && p.image) media.push({ type: 'image', src: p.image });
+      return { id: p.id || '', name: p.name || '', category: p.category || '',
+               year: p.year || '', url: p.url || '', description: p.description || '',
+               media: media.filter(function (m) { return m && m.src; }) };
+    });
+    say(projects.length + ' projects');
+  } catch (e) {
+    projects = [];
+    say('could not read content/projects.json', 'err');
+  }
+  render();
+}
+
+/* ── is serve.py actually behind us? ── */
+async function checkApi() {
+  var info = null;
+  try {
+    var r = await api('/api/ping');
+    info = r.ok ? await r.json() : null;
+    apiOK = !!(info && info.ok === true);
+  } catch (e) { apiOK = false; }
+  $('save').disabled = !apiOK;
+
+  var msg = '';
+  if (apiOK) {
+    msg = '';
+  } else if (!info) {
+    /* nothing answered at all — no backend on this origin */
+    msg = '<div class="banner">The save API is not answering, so nothing here can be ' +
+          'written. Start the backend and reload:<br>' +
+          '<code>cd tenthirty-v2 &amp;&amp; python3 serve.py</code><br>' +
+          'then open <code>http://localhost:8932/admin.html</code></div>';
+  } else if (!info.writable) {
+    /* the function is there but the site has no token set */
+    msg = '<div class="banner">This site has no <code>ADMIN_TOKEN</code> set, so the ' +
+          'backend refuses every write. Add one in Netlify under ' +
+          '<b>Site configuration → Environment variables</b>, redeploy, and reload.</div>';
+  } else {
+    msg = '<div class="banner">' + (TOKEN ? 'That token was not accepted. ' : 'This site needs an admin token. ') +
+          '<button type="button" id="tok">Enter token</button></div>';
+  }
+  $('banner').innerHTML = msg;
+  var b = $('tok');
+  if (b) b.onclick = async function () { if (askToken()) { await checkApi(); await load(); } };
+  if (!apiOK) say('read-only', 'err');
+}
+
+/* ── render ── */
+function render() {
+  var wrap = $('rows');
+  wrap.innerHTML = '';
+  if (!projects.length) {
+    wrap.innerHTML = '<p class="empty">No projects yet — hit “+ Project”.</p>';
+    return;
+  }
+  projects.forEach(function (p, i) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML =
+      '<div class="card__head">' +
+        '<div><label>Name</label><input data-f="name" data-i="' + i + '"></div>' +
+        '<div><label>Category</label><input data-f="category" data-i="' + i + '"></div>' +
+        '<div><label>Year</label><input data-f="year" data-i="' + i + '"></div>' +
+        '<div class="tools">' +
+          '<button class="ghost" data-act="up"   data-i="' + i + '" title="Move up">↑</button>' +
+          '<button class="ghost" data-act="down" data-i="' + i + '" title="Move down">↓</button>' +
+          '<button class="ghost" data-act="del"  data-i="' + i + '" title="Delete project">✕</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card__link"><label>Link — leave blank to open the media gallery</label>' +
+        '<input data-f="url" data-i="' + i + '"></div>' +
+      '<div class="card__case"><label>Case study — shown above the media. Leave a blank line between paragraphs.</label>' +
+        '<textarea data-f="description" data-i="' + i + '" rows="4"></textarea></div>' +
+      '<div class="media"><div class="media__row" data-drop="' + i + '"></div>' +
+        '<div class="bar" data-bar="' + i + '"></div></div>';
+
+    card.querySelectorAll('input[data-f], textarea[data-f]').forEach(function (el) {
+      el.value = p[el.dataset.f] || '';
+    });
+
+    var row = card.querySelector('.media__row');
+    p.media.forEach(function (m, j) {
+      var slot = document.createElement('div');
+      slot.className = 'slot' + (j === 0 ? ' cover' : '');
+      var inner = (m.type === 'video' || isVideo(m.src))
+        ? '<video src="' + encodeURI(m.src) + '" muted playsinline preload="metadata"></video>'
+        : '<img src="' + encodeURI(m.src) + '" alt="">';
+      slot.innerHTML =
+        '<span class="slot__box">' + inner + '</span>' +
+        '<span class="slot__tag">' + (j === 0 ? 'COVER' : j + 1) + '</span>' +
+        '<span class="slot__acts">' +
+          '<button class="ghost" data-act="mleft"  data-i="' + i + '" data-j="' + j + '" title="Move left">←</button>' +
+          '<button class="ghost" data-act="mcover" data-i="' + i + '" data-j="' + j + '" title="Make cover">★</button>' +
+          '<button class="ghost" data-act="mdel"   data-i="' + i + '" data-j="' + j + '" title="Remove">✕</button>' +
+        '</span>';
+      row.appendChild(slot);
+    });
+
+    var drop = document.createElement('button');
+    drop.className = 'drop'; drop.type = 'button';
+    drop.dataset.act = 'addmedia'; drop.dataset.i = i;
+    drop.textContent = p.media.length ? '+ add' : 'drop images / video';
+    row.appendChild(drop);
+
+    wrap.appendChild(card);
+  });
+}
+
+/* ── field edits ── */
+$('rows').addEventListener('input', function (e) {
+  var el = e.target; if (!el.dataset.f) return;
+  projects[el.dataset.i][el.dataset.f] = el.value;
+  if (el.dataset.f === 'name') projects[el.dataset.i].id = slug(el.value);
+  mark();
+});
+
+
+/* ── buttons ── */
+$('rows').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-act]'); if (!b) return;
+  var i = Number(b.dataset.i), j = Number(b.dataset.j), a = b.dataset.act, m;
+  if (a === 'del')   { if (confirm('Delete “' + (projects[i].name || 'this project') + '”?')) { projects.splice(i, 1); mark(); render(); } }
+  if (a === 'up'   && i > 0)                  { projects.splice(i - 1, 0, projects.splice(i, 1)[0]); mark(); render(); }
+  if (a === 'down' && i < projects.length - 1){ projects.splice(i + 1, 0, projects.splice(i, 1)[0]); mark(); render(); }
+  if (a === 'mdel')  { m = projects[i].media; m.splice(j, 1); mark(); render(); }
+  if (a === 'mcover'){ m = projects[i].media; m.unshift(m.splice(j, 1)[0]); mark(); render(); }
+  if (a === 'mleft' && j > 0) { m = projects[i].media; m.splice(j - 1, 0, m.splice(j, 1)[0]); mark(); render(); }
+  if (a === 'addmedia') pickFiles(i);
+});
+
+/* ── media in ── */
+function pickFiles(i) {
+  var input = document.createElement('input');
+  input.type = 'file'; input.multiple = true;
+  input.accept = 'image/*,video/*';
+  input.onchange = function () { upload(i, input.files); };
+  input.click();
+}
+
+document.addEventListener('dragover', function (e) {
+  var row = e.target.closest && e.target.closest('[data-drop]');
+  if (!row) return;
+  e.preventDefault();
+  var d = row.querySelector('.drop'); if (d) d.classList.add('over');
+});
+document.addEventListener('dragleave', function (e) {
+  var row = e.target.closest && e.target.closest('[data-drop]');
+  if (row) { var d = row.querySelector('.drop'); if (d) d.classList.remove('over'); }
+});
+document.addEventListener('drop', function (e) {
+  var row = e.target.closest && e.target.closest('[data-drop]');
+  if (!row) return;
+  e.preventDefault();
+  var d = row.querySelector('.drop'); if (d) d.classList.remove('over');
+  upload(Number(row.dataset.drop), e.dataTransfer.files);
+});
+
+async function upload(i, files) {
+  if (!apiOK) { say('backend not running — cannot upload', 'err'); return; }
+  files = [].slice.call(files || []);
+  if (!files.length) return;
+  var bar = document.querySelector('[data-bar="' + i + '"]');
+  var base = slug(projects[i].name || 'project');
+  for (var n = 0; n < files.length; n++) {
+    var file = files[n];
+    var ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
+    var name = base + '-' + Date.now() + '-' + n + '.' + ext;
+    say('uploading ' + (n + 1) + '/' + files.length + ' — ' + file.name);
+    if (bar) bar.style.width = Math.round((n / files.length) * 100) + '%';
+    try {
+      var res = await api('/api/media/' + encodeURIComponent(name), {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file
+      });
+      var out = await res.json();
+      if (!res.ok) throw new Error(out.error || res.status);
+      projects[i].media.push({ type: file.type.indexOf('video') === 0 ? 'video' : 'image', src: out.src });
+      dirty = true;
+    } catch (err) {
+      say('upload failed: ' + err.message, 'err');
+      if (bar) bar.style.width = '0';
+      render(); return;
+    }
+  }
+  if (bar) bar.style.width = '100%';
+  render();
+  say(files.length + ' added — remember to Save', 'ok');
+  setTimeout(function () { var b = document.querySelector('[data-bar="' + i + '"]'); if (b) b.style.width = '0'; }, 600);
+}
+
+/* ── add / save ── */
+$('add').onclick = function () {
+  projects.unshift({ id: '', name: '', category: '', year: String(new Date().getFullYear()),
+                     url: '', description: '', media: [] });
+  mark(); render();
+  var first = document.querySelector('input[data-f="name"]'); if (first) first.focus();
+};
+
+$('save').onclick = async function () {
+  var payload = {
+    _comment: 'Newest first — the homepage shows the top two, projects.html shows them all on ' +
+              "the same grid. 'media' is the project's reel: the first item is the cover, the " +
+              "rest open in the gallery. Each is {type:image|video, src, poster?}. " +
+              "'description' is the case study — blank lines start a new paragraph. " +
+              'Edited by admin.html — run python3 serve.py.',
+    projects: projects.map(function (p) {
+      return { id: p.id || slug(p.name), name: p.name || '', category: p.category || '',
+               year: p.year || '', url: p.url || '', description: p.description || '',
+               media: p.media.map(function (m) {
+                 var o = { type: m.type || (isVideo(m.src) ? 'video' : 'image'), src: m.src };
+                 if (m.poster) o.poster = m.poster;
+                 return o;
+               }) };
+    })
+  };
+  $('save').disabled = true;
+  try {
+    var res = await api('/api/projects', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.status);
+    dirty = false;
+    say('saved — ' + out.count + ' projects', 'ok');
+  } catch (e) {
+    say('save failed: ' + e.message, 'err');
+  }
+  $('save').disabled = !apiOK;
+};
+
+addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+addEventListener('keydown', function (e) {
+  if ((e.metaKey || e.ctrlKey) && e.key === 's') { e.preventDefault(); if (apiOK) $('save').click(); }
+});
+
+(async function init() { await checkApi(); await load(); })();
+</script>
+
+</body>
+</html>

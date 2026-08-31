@@ -1,0 +1,14 @@
+{
+  "name": "tenthirty-site",
+  "private": true,
+  "type": "module",
+  "description": "TenThirty — static site plus one Netlify function standing in for serve.py.",
+  "scripts": {
+    "build": "python3 tools/build.py",
+    "dev": "python3 serve.py",
+    "deploy": "netlify deploy --prod"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}

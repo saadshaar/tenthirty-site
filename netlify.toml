@@ -1,0 +1,87 @@
+# Netlify reads this from the project root. `dist/` is what goes live and is
+# built by tools/build.py — the site is static, so the "build" is a copy with a
+# list of what does not ship (source/ alone is 1.6GB of PSDs).
+
+[build]
+  command = "python3 tools/build.py"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# ── Uploads ──────────────────────────────────────────────────────────────────
+# Media uploaded through the live admin lives in Netlify Blobs, not on disk, so
+# it is not in dist/ and a plain request for it would 404. These two rules hand
+# that 404 to the function instead.
+#
+# They are NOT `force`d, and that is the whole trick: an un-forced redirect only
+# fires when no static file matches. So the 42 files already in assets/media are
+# served straight off the CDN as before, and only names the deploy has never
+# heard of reach the function. One rule covers both eras.
+[[redirects]]
+  from = "/assets/media/*"
+  to = "/.netlify/functions/api/media/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/assets/img/about/clients/*"
+  to = "/.netlify/functions/api/logo/:splat"
+  status = 200
+
+# ── Headers ──────────────────────────────────────────────────────────────────
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "SAMEORIGIN"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+
+# HTML is the only thing that changes without its name changing, so it is the
+# only thing that must not be held.
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# The admin is a live editor. Never cache it, and keep it out of search.
+[[headers]]
+  for = "/admin.html"
+  [headers.values]
+    Cache-Control = "no-store"
+    X-Robots-Tag = "noindex, nofollow"
+
+# The stylesheet is requested as site.css?v=NN and the pages bump that when it
+# changes, so it can be held — but only an hour, in case a bump is missed.
+[[headers]]
+  for = "/assets/css/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+[[headers]]
+  for = "/assets/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
+
+# These change by being replaced under a new name, never edited in place.
+[[headers]]
+  for = "/assets/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/assets/img/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/assets/media/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# The baked fallback copy. Fetched on every load, and edited in place.
+[[headers]]
+  for = "/content/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
